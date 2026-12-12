@@ -6,27 +6,133 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+
+class Th(val bg: Int, val card: Int, val tx: Int, val mute: Int, val a: Int,
+         val b: Int, val mine: Int, val their: Int, val onA: Int)
+
+val THEMES = listOf(
+    Th(0xF20D0F2B.toInt(), 0x1AFFFFFF, 0xFFEAF0FF.toInt(), 0xFF9AA6D6.toInt(), 0xFF5CE1E6.toInt(), 0xFFB388FF.toInt(), 0xFF2B2F7A.toInt(), 0xFF1A1E4F.toInt(), 0xFF06102A.toInt()),
+    Th(0xF2062A24.toInt(), 0x1AFFFFFF, 0xFFE8FFF6.toInt(), 0xFF8FC9B5.toInt(), 0xFF6DFFB0.toInt(), 0xFF3FD0C9.toInt(), 0xFF0E5B4C.toInt(), 0xFF0B3F36.toInt(), 0xFF03211B.toInt()),
+    Th(0xF22A0B26.toInt(), 0x1AFFFFFF, 0xFFFFEAFB.toInt(), 0xFFD59ACB.toInt(), 0xFFFF7AC6.toInt(), 0xFFFFB86B.toInt(), 0xFF6B1F5E.toInt(), 0xFF43153B.toInt(), 0xFF2A0B26.toInt()),
+    Th(0xF5F4F7FF.toInt(), 0x14000000, 0xFF14183A.toInt(), 0xFF5B6490.toInt(), 0xFF3D5AFE.toInt(), 0xFF8E5CFF.toInt(), 0xFFD8E0FF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
+)
+val THEME_NAMES = listOf("Néon", "Aurore", "Rose", "Clair")
+
+class Ico(c: Context, private val k: String, var col: Int) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND; strokeWidth = 2f
+    }
+
+    override fun onDraw(cv: Canvas) {
+        val s = (width - paddingLeft - paddingRight) / 24f
+        cv.translate(paddingLeft.toFloat(), paddingTop.toFloat())
+        cv.scale(s, s)
+        p.color = col
+        p.style = Paint.Style.STROKE
+        val q = Path()
+        when (k) {
+            "back" -> { q.moveTo(15f, 5f); q.lineTo(8f, 12f); q.lineTo(15f, 19f); cv.drawPath(q, p) }
+            "close" -> { cv.drawLine(6f, 6f, 18f, 18f, p); cv.drawLine(18f, 6f, 6f, 18f, p) }
+            "refresh" -> {
+                cv.drawArc(RectF(5f, 5f, 19f, 19f), -60f, 270f, false, p)
+                q.moveTo(5f, 4f); q.lineTo(5.9f, 8.5f); q.lineTo(10f, 7f); cv.drawPath(q, p)
+            }
+            "globe" -> {
+                cv.drawCircle(12f, 12f, 9f, p); cv.drawOval(RectF(8f, 3f, 16f, 21f), p)
+                cv.drawLine(3f, 12f, 21f, 12f, p)
+            }
+            "tr" -> {
+                q.moveTo(3f, 19f); q.lineTo(8.5f, 5f); q.lineTo(14f, 19f); cv.drawPath(q, p)
+                cv.drawLine(5.2f, 14f, 11.8f, 14f, p)
+                val r = Path(); r.moveTo(15f, 20f); r.lineTo(18f, 13f); r.lineTo(21f, 20f)
+                cv.drawPath(r, p); cv.drawLine(16f, 18f, 20f, 18f, p)
+            }
+            "chat" -> {
+                cv.drawRoundRect(RectF(3f, 4f, 21f, 17f), 4f, 4f, p)
+                q.moveTo(8f, 17f); q.lineTo(8f, 21f); q.lineTo(12f, 17f); cv.drawPath(q, p)
+            }
+            "ask" -> {
+                cv.drawCircle(12f, 12f, 9f, p)
+                cv.drawArc(RectF(9f, 7f, 15f, 13f), 180f, 270f, false, p)
+                cv.drawLine(12f, 13f, 12f, 14.5f, p)
+                p.style = Paint.Style.FILL; cv.drawCircle(12f, 17.2f, 1f, p)
+            }
+            "gear" -> {
+                cv.drawCircle(12f, 12f, 3f, p); cv.drawCircle(12f, 12f, 7f, p)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    cv.drawLine((12 + 7 * Math.cos(a)).toFloat(), (12 + 7 * Math.sin(a)).toFloat(),
+                        (12 + 10 * Math.cos(a)).toFloat(), (12 + 10 * Math.sin(a)).toFloat(), p)
+                }
+            }
+            "spark" -> {
+                q.moveTo(12f, 3f); q.lineTo(14f, 10f); q.lineTo(21f, 12f); q.lineTo(14f, 14f)
+                q.lineTo(12f, 21f); q.lineTo(10f, 14f); q.lineTo(3f, 12f); q.lineTo(10f, 10f)
+                q.close(); cv.drawPath(q, p)
+            }
+            "copy" -> {
+                cv.drawRoundRect(RectF(9f, 9f, 20f, 20f), 2f, 2f, p)
+                q.moveTo(15f, 9f); q.lineTo(15f, 4f); q.lineTo(4f, 4f); q.lineTo(4f, 15f); q.lineTo(9f, 15f)
+                cv.drawPath(q, p)
+            }
+        }
+    }
+}
 
 class BubbleService : Service() {
     private lateinit var wm: WindowManager
     private var bubble: TextView? = null
-    private var panel: LinearLayout? = null
+    private var root: LinearLayout? = null
+    private var page = "home"
+    private var tabApp = "a_wa"
+    private var contact = ""
+    private var mode = 0
+    private val idx = intArrayOf(0, 0)
+    private var sugR: List<String> = emptyList()
+    private var sugQ: List<String> = emptyList()
+    private var loading = false
+    private var err = ""
+    private val tr = HashMap<String, String>()
+    private val ui = Handler(Looper.getMainLooper())
+    private val codes = listOf("fr", "en", "es", "el", "zh", "ja")
+    private val apps = listOf("a_wa" to "WhatsApp", "a_wab" to "Business", "a_tg" to "Telegram", "a_ms" to "Messenger")
+    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private val pr: SharedPreferences get() = getSharedPreferences("chat", 0)
+    private val th: Th get() = THEMES[pr.getInt("theme", 0).coerceIn(0, THEMES.size - 1)]
+    private fun lang() = pr.getString("lang", "fr") ?: "fr"
 
     override fun onBind(i: Intent?): IBinder? = null
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
@@ -45,11 +151,62 @@ class BubbleService : Service() {
         return START_STICKY
     }
 
+    // ---------- outils ----------
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun rr(c: Int, r: Int, sw: Int = 0, sc: Int = 0) = GradientDrawable().apply {
+        setColor(c); cornerRadius = dp(r).toFloat()
+        if (sw > 0) setStroke(dp(sw), sc)
+    }
+
+    private fun tv(t: String, c: Int, sz: Float, bold: Boolean = false) = TextView(this).apply {
+        text = t; setTextColor(c); textSize = sz
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun one(s: String, c: Int, sz: Float, b: Boolean) = tv(s, c, sz, b).apply {
+        maxLines = 1; isSingleLine = true; ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun lp(w: Int, h: Int, wt: Float = 0f) = LinearLayout.LayoutParams(w, h, wt)
+
     private fun params(w: Int, h: Int) = WindowManager.LayoutParams(
         w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
+    private fun ib(kind: String, size: Int = 40, sel: Boolean = false, f: () -> Unit): Ico {
+        val t = th
+        return Ico(this, kind, if (sel) t.onA else t.a).apply {
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            layoutParams = lp(dp(size), dp(size))
+            background = if (sel) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(t.a, t.b)).apply { shape = GradientDrawable.OVAL } else rr(t.card, 20)
+            setOnClickListener { f() }
+        }
+    }
+
+    private fun bar(lead: View, title: String, vararg end: View): LinearLayout {
+        val t = th
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(6))
+            addView(lead)
+            addView(one(title, t.tx, 17f, true).apply { setPadding(dp(10), 0, dp(6), 0) }, lp(0, WRAP, 1f))
+            end.forEach {
+                addView(it)
+                (it.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6)
+            }
+        }
+    }
+
+    private fun chipBg(on: Boolean): GradientDrawable {
+        val t = th
+        return if (on) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(t.a, t.b))
+            .apply { cornerRadius = dp(18).toFloat() } else rr(t.card, 18)
+    }
+
+    // ---------- bulle ----------
     private fun addBubble() {
         val b = TextView(this).apply {
             text = "IA"; gravity = Gravity.CENTER
@@ -79,92 +236,306 @@ class BubbleService : Service() {
         bubble = b
     }
 
-    private fun label(t: String, color: Int, size: Float) = TextView(this).apply {
-        text = t; setTextColor(color); textSize = size
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-    }
-
-    private fun chip(s: String, from: String): TextView {
-        val v = label(s, 0xFFEAF0FF.toInt(), 15f)
-        v.setPadding(dp(12), dp(10), dp(12), dp(10))
-        v.background = GradientDrawable().apply {
-            setColor(0x1AFFFFFF); cornerRadius = dp(14).toFloat()
-        }
-        v.setOnClickListener {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("chat", s))
-            if (from.isNotEmpty()) Gemini.addMsg(getSharedPreferences("chat", 0), from, "me", s)
-            Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show()
-            togglePanel()
-        }
-        return v
-    }
-
     private fun togglePanel() {
-        panel?.let { wm.removeView(it); panel = null; return }
-        val pr = getSharedPreferences("chat", 0)
-        val from = pr.getString("from", "") ?: ""
-        val text = pr.getString("text", "") ?: ""
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setColor(0xF2171A45.toInt()); cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), 0x555CE1E6)
-            }
+        root?.let { wm.removeView(it); root = null; return }
+        if (pr.getBoolean("win_off", false)) {
+            Toast.makeText(this, "Fenêtre flottante désactivée dans les paramètres", Toast.LENGTH_SHORT).show()
+            return
         }
-        box.addView(label(
-            if (text.isEmpty()) "Aucun message reçu pour l'instant." else "$from : $text",
-            0xFF9AA6D6.toInt(), 13f))
-        val ready = pr.getString("sug_for", "") == "$from|$text"
-        val reps = if (ready) Gemini.list(pr.getString("sug_r", "[]") ?: "[]") else suggest(text)
-        val qs = if (ready) Gemini.list(pr.getString("sug_q", "[]") ?: "[]") else emptyList()
-        if (!ready && text.isNotEmpty() && Gemini.enabled(pr)) {
-            box.addView(label("Gemini prépare des suggestions, rouvre la bulle dans un instant.",
-                0xFF5CE1E6.toInt(), 12f))
-        }
-        if (reps.isNotEmpty()) {
-            box.addView(label("Réponses", 0xFF5CE1E6.toInt(), 13f))
-            reps.forEach { box.addView(chip(it, from)) }
-        }
-        if (qs.isNotEmpty()) {
-            box.addView(label("Questions pour relancer", 0xFFB388FF.toInt(), 13f))
-            qs.forEach { box.addView(chip(it, from)) }
-        }
-        val lp = params((resources.displayMetrics.widthPixels * 0.92).toInt(),
-            WindowManager.LayoutParams.WRAP_CONTENT)
-        lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        lp.y = dp(90)
-        wm.addView(box, lp)
-        panel = box
+        val r = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val m = resources.displayMetrics
+        val w = params((m.widthPixels * 0.94).toInt(), (m.heightPixels * 0.74).toInt())
+        w.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        w.y = dp(24)
+        root = r; page = "home"; render()
+        wm.addView(r, w)
     }
 
-    private fun suggest(t: String): List<String> {
-        val l = t.lowercase()
-        return when {
-            Regex("bonjour|salut|bonsoir|coucou").containsMatchIn(l) -> listOf(
-                "Bonjour ! J'espère que ta journée se passe bien.",
-                "Salut ! Ravi(e) de te lire, comment vas-tu ?",
-                "Bonsoir ! Comment s'est passée ta journée ?")
-            l.contains("merci") -> listOf(
-                "Avec plaisir !", "Je t'en prie, c'est naturel.",
-                "Content(e) d'avoir pu aider.")
-            l.contains("?") -> listOf(
-                "Bonne question, je réfléchis et je te réponds.",
-                "Je te réponds dès que possible, merci de ta patience.",
-                "Bien sûr, dis-m'en un peu plus ?")
-            else -> listOf(
-                "Merci pour ton message, je te réponds très vite.",
-                "C'est noté, merci de me l'avoir dit.",
-                "Intéressant ! Raconte-moi en plus ?")
+    private fun render() {
+        val r = root ?: return
+        r.removeAllViews()
+        r.background = rr(th.bg, 26, 1, (th.a and 0x00FFFFFF) or 0x55000000)
+        when (page) { "chat" -> chatPage(r); "set" -> setPage(r); else -> homePage(r) }
+    }
+
+    // ---------- page principale ----------
+    private fun homePage(r: LinearLayout) {
+        val t = th
+        r.addView(bar(ib("spark", 40, true) {}, "Chat IA",
+            ib("gear") { page = "set"; render() }, ib("close") { togglePanel() }))
+        val tabs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val row = LinearLayout(this).apply { setPadding(dp(12), dp(4), dp(12), dp(8)) }
+        apps.forEach { (k, n) ->
+            val on = k == tabApp
+            row.addView(tv(n, if (on) t.onA else t.mute, 14f, on).apply {
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                background = chipBg(on)
+                setOnClickListener { tabApp = k; render() }
+            }, lp(WRAP, WRAP).apply { rightMargin = dp(8) })
         }
+        tabs.addView(row)
+        r.addView(tabs, lp(MATCH, WRAP))
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(12))
+        }
+        val st = try { JSONObject(pr.getString("state", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val names = pr.all.keys.filter { it.startsWith("src_") }.map { it.removePrefix("src_") }
+            .filter { pr.getString("src_$it", "") == tabApp }
+            .sortedByDescending { pr.getLong("t_$it", 0L) }
+        if (!st.optBoolean(tabApp)) col.addView(tv("Active cette appli dans la page Applis de Chat.", t.mute, 13f))
+        if (names.isEmpty()) col.addView(tv("Aucune conversation. Les messages reçus apparaîtront ici.", t.mute, 14f)
+            .apply { setPadding(0, dp(12), 0, 0) })
+        names.forEach { n -> col.addView(contactRow(n), lp(MATCH, WRAP).apply { bottomMargin = dp(8) }) }
+        r.addView(ScrollView(this).apply { addView(col) }, lp(MATCH, 0, 1f))
+    }
+
+    private fun contactRow(n: String): LinearLayout {
+        val t = th
+        val h = Gemini.history(pr, n)
+        val last = if (h.length() > 0) h.getJSONObject(h.length() - 1).getString("t") else ""
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10)); background = rr(t.card, 16)
+            addView(tv(n.take(1).uppercase(), t.onA, 16f, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(t.a, t.b))
+                    .apply { shape = GradientDrawable.OVAL }
+            }, lp(dp(42), dp(42)))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
+                addView(one(n, t.tx, 15f, true)); addView(one(last, t.mute, 13f, false))
+            }, lp(0, WRAP, 1f))
+            setOnClickListener { openChat(n) }
+        }
+    }
+
+    // ---------- page messagerie ----------
+    private fun openChat(n: String) {
+        contact = n; page = "chat"; mode = 0; err = ""
+        sugR = emptyList(); sugQ = emptyList(); idx[0] = 0; idx[1] = 0
+        loadSugg(); render()
+    }
+
+    private fun lastText(): String {
+        val h = Gemini.history(pr, contact)
+        return if (h.length() > 0) h.getJSONObject(h.length() - 1).getString("t") else ""
+    }
+
+    private fun loadSugg() {
+        val p = pr
+        if (p.getString("sug_for", "") == "$contact|${lastText()}|${lang()}") {
+            sugR = Gemini.list(p.getString("sug_r", "[]") ?: "[]")
+            sugQ = Gemini.list(p.getString("sug_q", "[]") ?: "[]")
+        } else fetch(false)
+    }
+
+    private fun fetch(more: Boolean) {
+        val p = pr
+        val k = p.getString("key", "") ?: ""
+        if (!Gemini.enabled(p)) {
+            err = if (k.isBlank()) "Ajoute ta clé Gemini dans l'app, page IA."
+            else "Les suggestions IA sont désactivées dans l'app."
+            return
+        }
+        loading = true; err = ""
+        val c = contact; val lg = lang(); val ln = Gemini.langName(lg)
+        val hist = Gemini.history(p, c)
+        val avoid = if (more) sugR + sugQ else emptyList()
+        Thread {
+            val res = Gemini.suggest(k, c, hist, ln, avoid)
+            ui.post {
+                loading = false
+                if (c == contact && lg == lang()) {
+                    if (res != null) { sugR = res.first; sugQ = res.second; idx[0] = 0; idx[1] = 0 }
+                    else err = "Suggestion indisponible. Vérifie ta clé et ta connexion."
+                    if (root != null && page == "chat") render()
+                }
+            }
+        }.start()
+    }
+
+    private fun cur(): String? = (if (mode == 0) sugR else sugQ).getOrNull(idx[mode])
+
+    private fun next() {
+        if (loading) return
+        val l = if (mode == 0) sugR else sugQ
+        if (idx[mode] + 1 < l.size) idx[mode]++ else fetch(true)
+        render()
+    }
+
+    private fun use(s: String?) {
+        if (s == null) return
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("chat", s))
+        Gemini.addMsg(pr, contact, "me", s)
+        if (idx[mode] + 1 < (if (mode == 0) sugR else sugQ).size) idx[mode]++
+        Toast.makeText(this, "Copié, colle-le dans la conversation", Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun cycleLang() {
+        val i = codes.indexOf(lang())
+        pr.edit().putString("lang", codes[(i + 1) % codes.size]).apply()
+        sugR = emptyList(); sugQ = emptyList(); idx[0] = 0; idx[1] = 0; err = ""
+        loadSugg(); render()
+    }
+
+    private fun translate(txt: String) {
+        if (tr.remove(txt) != null) { render(); return }
+        val k = pr.getString("key", "") ?: ""
+        if (k.isBlank()) {
+            Toast.makeText(this, "Ajoute ta clé Gemini dans l'app, page IA", Toast.LENGTH_SHORT).show()
+            return
+        }
+        tr[txt] = "Traduction…"; render()
+        Thread {
+            val x = Gemini.translate(k, txt)
+            ui.post {
+                tr[txt] = x ?: "Traduction indisponible"
+                if (root != null && page == "chat") render()
+            }
+        }.start()
+    }
+
+    private fun chatPage(r: LinearLayout) {
+        val t = th
+        val lg = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(12), 0)
+            background = rr(t.card, 20)
+            layoutParams = lp(WRAP, dp(40))
+            addView(Ico(context, "globe", t.a), lp(dp(20), dp(20)))
+            addView(tv(lang().uppercase(), t.a, 12f, true).apply { setPadding(dp(4), 0, 0, 0) })
+            setOnClickListener { cycleLang() }
+        }
+        r.addView(bar(ib("back") { page = "home"; render() }, contact, lg, ib("close") { togglePanel() }))
+
+        val h = Gemini.history(pr, contact)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        val maxW = (resources.displayMetrics.widthPixels * 0.94 * 0.72).toInt()
+        for (i in 0 until h.length()) {
+            val m = h.getJSONObject(i)
+            val mine = m.getString("r") == "me"
+            val txt = m.getString("t")
+            val b = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(10), dp(4))
+                background = rr(if (mine) t.mine else t.their, 16)
+                addView(tv(txt, t.tx, 15f).apply { maxWidth = maxW })
+                tr[txt]?.let {
+                    addView(tv(it, t.a, 13f).apply {
+                        maxWidth = maxW; setTypeface(typeface, Typeface.ITALIC); setPadding(0, dp(4), 0, 0)
+                    })
+                }
+                addView(Ico(context, "tr", t.mute).apply {
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    setOnClickListener { translate(txt) }
+                }, lp(dp(26), dp(26)).apply { gravity = Gravity.END })
+            }
+            col.addView(LinearLayout(this).apply {
+                gravity = if (mine) Gravity.END else Gravity.START
+                addView(b)
+            }, lp(MATCH, WRAP).apply { bottomMargin = dp(8) })
+        }
+        if (h.length() == 0) col.addView(tv("Pas encore de messages.", t.mute, 14f))
+        val sv = ScrollView(this).apply { addView(col) }
+        r.addView(sv, lp(MATCH, 0, 1f))
+        sv.post { sv.fullScroll(View.FOCUS_DOWN) }
+
+        val s = cur()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            background = rr(t.card, 20, 1, (t.a and 0x00FFFFFF) or 0x44000000)
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ib("chat", 38, mode == 0) { mode = 0; render() })
+                addView(ib("ask", 38, mode == 1) { mode = 1; render() },
+                    lp(dp(38), dp(38)).apply { leftMargin = dp(6) })
+                addView(tv(if (mode == 0) "Réponse" else "Question", t.mute, 13f)
+                    .apply { gravity = Gravity.END; setPadding(0, 0, dp(8), 0) }, lp(0, WRAP, 1f))
+                addView(ib("refresh", 38) { next() })
+                addView(ib("copy", 38) { use(s) }, lp(dp(38), dp(38)).apply { leftMargin = dp(6) })
+            })
+            val msg = when {
+                loading -> "Gemini réfléchit…"
+                s != null -> s
+                err.isNotEmpty() -> err
+                else -> "Touche l'icône d'actualisation pour obtenir une suggestion."
+            }
+            addView(tv(msg, if (s != null && !loading) t.tx else t.mute, 16f)
+                .apply { setPadding(dp(4), dp(10), dp(4), 0); minLines = 2 })
+        }
+        r.addView(card, lp(MATCH, WRAP).apply { setMargins(dp(10), dp(4), dp(10), dp(10)) })
+    }
+
+    // ---------- paramètres ----------
+    private fun toggle(title: String, sub: String, on: Boolean, f: (Boolean) -> Unit): LinearLayout {
+        val t = th
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(10), dp(12)); background = rr(t.card, 16)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(tv(title, t.tx, 15f, true)); addView(tv(sub, t.mute, 12f))
+            }, lp(0, WRAP, 1f))
+            addView(Switch(context).apply { isChecked = on; setOnCheckedChangeListener { _, c -> f(c) } })
+        }
+    }
+
+    private fun setPage(r: LinearLayout) {
+        val t = th
+        r.addView(bar(ib("back") { page = "home"; render() }, "Paramètres", ib("close") { togglePanel() }))
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(6), dp(14), dp(14))
+        }
+        col.addView(tv("Thème de la fenêtre", t.mute, 13f))
+        val sw = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(14)) }
+        THEMES.forEachIndexed { i, x ->
+            sw.addView(View(this).apply {
+                contentDescription = THEME_NAMES[i]
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(x.a, x.b)).apply {
+                    shape = GradientDrawable.OVAL
+                    if (pr.getInt("theme", 0) == i) setStroke(dp(3), t.tx)
+                }
+                setOnClickListener { pr.edit().putInt("theme", i).apply(); render() }
+            }, lp(dp(44), dp(44)).apply { rightMargin = dp(12) })
+        }
+        col.addView(sw)
+        col.addView(tv("Langue des suggestions", t.mute, 13f))
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val lr = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(14)) }
+        codes.forEach { c ->
+            val on = c == lang()
+            lr.addView(tv(Gemini.langName(c).replaceFirstChar { it.uppercase() }, if (on) t.onA else t.mute, 14f, on).apply {
+                setPadding(dp(14), dp(8), dp(14), dp(8)); background = chipBg(on)
+                setOnClickListener {
+                    pr.edit().putString("lang", c).apply()
+                    sugR = emptyList(); sugQ = emptyList(); render()
+                }
+            }, lp(WRAP, WRAP).apply { rightMargin = dp(8) })
+        }
+        hs.addView(lr)
+        col.addView(hs)
+        col.addView(toggle("Bulle flottante", "Éteinte, la bulle et la fenêtre disparaissent. Réactive-la depuis l'app.", true) { on ->
+            if (!on) {
+                val st = try { JSONObject(pr.getString("state", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+                pr.edit().putString("state", st.put("bubble", false).toString()).apply()
+                stopSelf()
+            }
+        }, lp(MATCH, WRAP).apply { topMargin = dp(4) })
+        col.addView(toggle("Fenêtre flottante", "Ouvre la fenêtre IA quand tu touches la bulle.",
+            !pr.getBoolean("win_off", false)) { on ->
+            pr.edit().putBoolean("win_off", !on).apply()
+            if (!on) togglePanel()
+        }, lp(MATCH, WRAP).apply { topMargin = dp(8) })
+        r.addView(ScrollView(this).apply { addView(col) }, lp(MATCH, 0, 1f))
     }
 
     override fun onDestroy() {
-        panel?.let { wm.removeView(it) }
-        bubble?.let { wm.removeView(it) }
+        try { root?.let { wm.removeView(it) } } catch (e: Exception) {}
+        try { bubble?.let { wm.removeView(it) } } catch (e: Exception) {}
+        root = null; bubble = null
         super.onDestroy()
     }
 }

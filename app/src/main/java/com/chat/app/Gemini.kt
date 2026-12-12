@@ -8,12 +8,20 @@ import java.net.URL
 
 object Gemini {
     private const val MODEL = "gemini-2.5-flash"
-    private const val SYS = "Tu aides une personne a repondre a ses messages. " +
+
+    fun langName(c: String) = when (c) {
+        "en" -> "anglais"; "es" -> "espagnol"; "el" -> "grec"
+        "zh" -> "chinois"; "ja" -> "japonais"; else -> "français"
+    }
+
+    private fun sys(ln: String, avoid: List<String>) =
+        "Tu aides une personne a repondre a ses messages. " +
         "Tu recois l'historique d'une conversation, le dernier message vient de l'interlocuteur. " +
         "Reste strictement sur le sujet de la conversation, sans rien inventer. " +
-        "Ton amical, poli et respectueux, phrases courtes, meme langue que l'interlocuteur. " +
+        "Ton amical, poli et respectueux, phrases courtes. Ecris toutes les suggestions en $ln. " +
         "Donne 3 reponses possibles au dernier message et 3 questions de relance naturelles " +
         "qui prolongent ce qui vient d'etre dit. " +
+        (if (avoid.isNotEmpty()) "Propose des suggestions differentes de celles-ci : " + avoid.joinToString(" | ") + ". " else "") +
         "Reponds uniquement en JSON : {\"replies\":[\"..\"],\"questions\":[\"..\"]}"
 
     fun enabled(p: SharedPreferences): Boolean {
@@ -45,21 +53,16 @@ object Gemini {
         (0 until a.length()).map { a.getString(it) }
     } catch (e: Exception) { emptyList() }
 
-    fun suggest(key: String, contact: String, hist: JSONArray): Pair<List<String>, List<String>>? {
+    private fun call(key: String, sys: String, user: String, json: Boolean, temp: Double): String? {
         return try {
-            val sb = StringBuilder("Conversation avec $contact :\n")
-            for (i in 0 until hist.length()) {
-                val h = hist.getJSONObject(i)
-                sb.append(if (h.getString("r") == "me") "Moi : " else "$contact : ")
-                    .append(h.getString("t")).append("\n")
-            }
+            val gen = JSONObject().put("temperature", temp)
+            if (json) gen.put("responseMimeType", "application/json")
             val body = JSONObject()
                 .put("systemInstruction", JSONObject().put("parts",
-                    JSONArray().put(JSONObject().put("text", SYS))))
+                    JSONArray().put(JSONObject().put("text", sys))))
                 .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts",
-                    JSONArray().put(JSONObject().put("text", sb.toString())))))
-                .put("generationConfig", JSONObject()
-                    .put("responseMimeType", "application/json").put("temperature", 0.8))
+                    JSONArray().put(JSONObject().put("text", user)))))
+                .put("generationConfig", gen)
             val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
                 .openConnection() as HttpURLConnection
             c.requestMethod = "POST"
@@ -71,12 +74,29 @@ object Gemini {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) return null
             val res = c.inputStream.bufferedReader().readText()
-            val txt = JSONObject(res).getJSONArray("candidates").getJSONObject(0)
+            JSONObject(res).getJSONArray("candidates").getJSONObject(0)
                 .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+        } catch (e: Exception) { null }
+    }
+
+    fun suggest(key: String, contact: String, hist: JSONArray, ln: String,
+                avoid: List<String>): Pair<List<String>, List<String>>? {
+        return try {
+            val sb = StringBuilder("Conversation avec $contact :\n")
+            for (i in 0 until hist.length()) {
+                val h = hist.getJSONObject(i)
+                sb.append(if (h.getString("r") == "me") "Moi : " else "$contact : ")
+                    .append(h.getString("t")).append("\n")
+            }
+            val txt = call(key, sys(ln, avoid), sb.toString(), true, 0.9) ?: return null
             val o = JSONObject(txt.trim().removePrefix("```json").removeSuffix("```").trim())
             val r = list(o.getJSONArray("replies").toString()).take(3)
             val q = list(o.getJSONArray("questions").toString()).take(3)
             if (r.isEmpty()) null else Pair(r, q)
         } catch (e: Exception) { null }
     }
+
+    fun translate(key: String, text: String): String? =
+        call(key, "Traduis en francais le message suivant. Reponds uniquement par la traduction.",
+            text, false, 0.2)?.trim()
 }

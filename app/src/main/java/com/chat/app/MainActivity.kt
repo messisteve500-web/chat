@@ -14,6 +14,7 @@ import android.webkit.WebViewClient
 import org.json.JSONObject
 
 class MainActivity : Activity() {
+    private lateinit var web: WebView
     private val hook = """
 (function(){
   var s=document.createElement('style');
@@ -32,7 +33,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        val web = WebView(this)
+        web = WebView(this)
         setContentView(web)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -55,6 +56,17 @@ class MainActivity : Activity() {
             }
         }
         web.loadUrl("file:///android_asset/index.html")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::web.isInitialized) return
+        val st = try {
+            JSONObject(getSharedPreferences("chat", 0).getString("state", "{}") ?: "{}")
+        } catch (e: Exception) { JSONObject() }
+        if (!st.optBoolean("bubble")) {
+            web.evaluateJavascript("try{st.bubble=false;save();document.querySelector('#bt').checked=false;document.querySelector('#bs').textContent='Désactivée'}catch(e){}", null)
+        }
     }
 
     inner class Bridge {

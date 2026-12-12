@@ -25,14 +25,17 @@ class NotifService : NotificationListenerService() {
         val text = n.extras.getCharSequence("android.text")?.toString() ?: ""
         if (text.isBlank() || title.isBlank()) return
         if (!Gemini.addMsg(p, title, "them", text)) return
-        p.edit().putString("from", title).putString("text", text).apply()
+        val lg = p.getString("lang", "fr") ?: "fr"
+        p.edit().putString("from", title).putString("text", text)
+            .putString("src_$title", key)
+            .putLong("t_$title", System.currentTimeMillis()).apply()
         if (Gemini.enabled(p)) {
             val k = p.getString("key", "") ?: ""
             val hist = Gemini.history(p, title)
             Thread {
-                val r = Gemini.suggest(k, title, hist)
+                val r = Gemini.suggest(k, title, hist, Gemini.langName(lg), emptyList())
                 if (r != null) {
-                    p.edit().putString("sug_for", "$title|$text")
+                    p.edit().putString("sug_for", "$title|$text|$lg")
                         .putString("sug_r", JSONArray(r.first).toString())
                         .putString("sug_q", JSONArray(r.second).toString()).apply()
                 }
