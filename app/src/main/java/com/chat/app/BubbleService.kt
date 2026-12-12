@@ -86,6 +86,22 @@ class BubbleService : Service() {
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
     }
 
+    private fun chip(s: String, from: String): TextView {
+        val v = label(s, 0xFFEAF0FF.toInt(), 15f)
+        v.setPadding(dp(12), dp(10), dp(12), dp(10))
+        v.background = GradientDrawable().apply {
+            setColor(0x1AFFFFFF); cornerRadius = dp(14).toFloat()
+        }
+        v.setOnClickListener {
+            getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("chat", s))
+            if (from.isNotEmpty()) Gemini.addMsg(getSharedPreferences("chat", 0), from, "me", s)
+            Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show()
+            togglePanel()
+        }
+        return v
+    }
+
     private fun togglePanel() {
         panel?.let { wm.removeView(it); panel = null; return }
         val pr = getSharedPreferences("chat", 0)
@@ -102,19 +118,20 @@ class BubbleService : Service() {
         box.addView(label(
             if (text.isEmpty()) "Aucun message reçu pour l'instant." else "$from : $text",
             0xFF9AA6D6.toInt(), 13f))
-        suggest(text).forEach { s ->
-            val v = label(s, 0xFFEAF0FF.toInt(), 15f)
-            v.setPadding(dp(12), dp(10), dp(12), dp(10))
-            v.background = GradientDrawable().apply {
-                setColor(0x1AFFFFFF); cornerRadius = dp(14).toFloat()
-            }
-            v.setOnClickListener {
-                getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("chat", s))
-                Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show()
-                togglePanel()
-            }
-            box.addView(v)
+        val ready = pr.getString("sug_for", "") == "$from|$text"
+        val reps = if (ready) Gemini.list(pr.getString("sug_r", "[]") ?: "[]") else suggest(text)
+        val qs = if (ready) Gemini.list(pr.getString("sug_q", "[]") ?: "[]") else emptyList()
+        if (!ready && text.isNotEmpty() && Gemini.enabled(pr)) {
+            box.addView(label("Gemini prépare des suggestions, rouvre la bulle dans un instant.",
+                0xFF5CE1E6.toInt(), 12f))
+        }
+        if (reps.isNotEmpty()) {
+            box.addView(label("Réponses", 0xFF5CE1E6.toInt(), 13f))
+            reps.forEach { box.addView(chip(it, from)) }
+        }
+        if (qs.isNotEmpty()) {
+            box.addView(label("Questions pour relancer", 0xFFB388FF.toInt(), 13f))
+            qs.forEach { box.addView(chip(it, from)) }
         }
         val lp = params((resources.displayMetrics.widthPixels * 0.92).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT)

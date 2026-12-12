@@ -3,6 +3,7 @@ package com.chat.app
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import org.json.JSONArray
 import org.json.JSONObject
 
 class NotifService : NotificationListenerService() {
@@ -22,7 +23,20 @@ class NotifService : NotificationListenerService() {
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val title = n.extras.getCharSequence("android.title")?.toString() ?: ""
         val text = n.extras.getCharSequence("android.text")?.toString() ?: ""
-        if (text.isBlank()) return
+        if (text.isBlank() || title.isBlank()) return
+        if (!Gemini.addMsg(p, title, "them", text)) return
         p.edit().putString("from", title).putString("text", text).apply()
+        if (Gemini.enabled(p)) {
+            val k = p.getString("key", "") ?: ""
+            val hist = Gemini.history(p, title)
+            Thread {
+                val r = Gemini.suggest(k, title, hist)
+                if (r != null) {
+                    p.edit().putString("sug_for", "$title|$text")
+                        .putString("sug_r", JSONArray(r.first).toString())
+                        .putString("sug_q", JSONArray(r.second).toString()).apply()
+                }
+            }.start()
+        }
     }
 }

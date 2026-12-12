@@ -59,6 +59,17 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun saveKey(k: String) {
+            getSharedPreferences("chat", 0).edit().putString("key", k).apply()
+        }
+        @JavascriptInterface
+        fun clearHistory() {
+            val p = getSharedPreferences("chat", 0)
+            val e = p.edit()
+            p.all.keys.filter { it.startsWith("h_") }.forEach { e.remove(it) }
+            e.remove("sug_for").apply()
+        }
+        @JavascriptInterface
         fun state(json: String) {
             getSharedPreferences("chat", 0).edit().putString("state", json).apply()
             runOnUiThread { sync(json) }
