@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f2b">
+<link rel="manifest" href="manifest.json">
+<title>chat</title>
+<style>
+:root{--bg:#0d0f2b;--bg2:#171a45;--card:rgba(255,255,255,.06);--line:rgba(160,190,255,.18);--tx:#eaf0ff;--mute:#9aa6d6;--a:#5ce1e6;--b:#b388ff;--ok:#6dffb0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(900px 500px at 85% -10%,#2b2478 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,#0b4a6b 0,transparent 55%),var(--bg);color:var(--tx);font:16px/1.45 "Segoe UI",Roboto,system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+header{padding:18px 18px 6px}
+header h1{margin:0;font-size:28px;letter-spacing:.5px;font-weight:300}
+header h1 b{font-weight:700;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+main{padding:10px 16px 110px;max-width:640px;margin:auto}
+.page{display:none}.page.on{display:block}
+h2{font-size:20px;margin:10px 0 4px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}
+.chip{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:14px}
+.chip.on{color:#06102a;background:linear-gradient(90deg,var(--a),var(--b));border-color:transparent;font-weight:600}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;margin-bottom:10px;border:1px solid var(--line);border-left:3px solid var(--a);border-radius:4px 18px 18px 4px;background:var(--card);backdrop-filter:blur(8px);cursor:pointer;text-align:left;width:100%;color:var(--tx);font:inherit}
+.item:active{background:rgba(92,225,230,.14)}
+.item small{color:var(--a);white-space:nowrap}
+.btn{border:0;border-radius:14px;padding:12px 18px;font:inherit;font-weight:600;color:#06102a;background:linear-gradient(90deg,var(--a),var(--b));width:100%;margin:4px 0 12px}
+.btn.ghost{background:transparent;color:var(--a);border:1px solid var(--a);width:auto;padding:8px 14px;margin:0;font-size:14px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.row .t{flex:1}.row .t b{display:block}.row .t span{color:var(--mute);font-size:13px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;z-index:2}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#2a2f66;transition:.2s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:linear-gradient(90deg,var(--a),var(--b))}
+.sw input:checked+i:after{transform:translateX(22px)}
+.sw input:focus-visible+i{outline:2px solid var(--a);outline-offset:2px}
+.note{padding:12px 14px;border-radius:14px;background:rgba(179,136,255,.12);border:1px solid rgba(179,136,255,.35);font-size:13.5px;color:#d9ccff;margin:6px 0 14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#555b8c;flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(13,15,43,.88);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:5}
+nav button{background:none;border:0;color:var(--mute);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 8px;border-radius:12px;min-width:56px}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--a)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);background:var(--a);color:#06102a;padding:9px 16px;border-radius:99px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#bubble{position:fixed;right:16px;bottom:170px;width:58px;height:58px;border-radius:50%;border:0;z-index:15;display:none;color:#06102a;font-weight:800;font-size:20px;background:radial-gradient(circle at 30% 25%,#fff,var(--a) 35%,var(--b));box-shadow:0 0 0 4px rgba(92,225,230,.2),0 8px 28px rgba(92,225,230,.45);touch-action:none}
+#win{position:fixed;left:12px;right:12px;bottom:100px;max-width:420px;margin:auto;z-index:14;display:none;border:1px solid var(--line);border-radius:22px;background:rgba(18,20,58,.96);backdrop-filter:blur(16px);padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#win header{padding:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+#win h3{margin:0;font-size:16px}
+#win .x{background:none;border:0;color:var(--mute);font-size:22px}
+#win .item{padding:10px 12px;margin-bottom:8px;font-size:14.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1><b>chat</b> assistant</h1><p>Des mots justes, au bon moment.</p></header>
+<main>
+
+<section class="page on" id="p-rep">
+  <h2>Suggestions de réponses</h2>
+  <p class="sub">Touche une phrase pour la copier, puis colle-la dans la conversation.</p>
+  <div class="chips" id="rc"></div>
+  <div id="rl"></div>
+</section>
+
+<section class="page" id="p-ask">
+  <h2>Faire connaissance</h2>
+  <p class="sub">Des questions ouvertes, sans pression. Écoute la réponse avant d'enchaîner.</p>
+  <div class="chips" id="qc"></div>
+  <button class="btn" id="shuf">Une question au hasard</button>
+  <div id="ql"></div>
+</section>
+
+<section class="page" id="p-perm">
+  <h2>Autorisations</h2>
+  <p class="sub">Chaque accès se donne dans les réglages Android. Touche « Ouvrir » puis reviens ici.</p>
+  <div id="pl"></div>
+  <div class="note">Android ne permet à aucune application de lire les données privées d'une autre (messages stockés, base de données de WhatsApp) sans root. Chat lit seulement les notifications que WhatsApp affiche, avec ton accord.</div>
+</section>
+
+<section class="page" id="p-bub">
+  <h2>Bulle flottante</h2>
+  <p class="sub">Touche la bulle pour ouvrir la fenêtre IA. Glisse-la pour la déplacer.</p>
+  <div class="row"><div class="t"><b>Bulle flottante</b><span id="bs">Désactivée</span></div><label class="sw"><input type="checkbox" id="bt" aria-label="Bulle flottante"><i></i></label></div>
+  <div class="note">Dans cette version web, la bulle flotte seulement au-dessus de Chat. Pour qu'elle flotte au-dessus de WhatsApp, il faut la version native avec l'autorisation « Affichage par-dessus les autres applis ».</div>
+</section>
+
+<section class="page" id="p-app">
+  <h2>Applications synchronisées</h2>
+  <p class="sub">Choisis où Chat peut proposer des réponses.</p>
+  <div id="al"></div>
+</section>
+
+</main>
+
+<button id="bubble" aria-label="Ouvrir l'assistant IA">IA</button>
+<div id="win" role="dialog" aria-label="Assistant IA">
+  <header><h3>Assistant IA</h3><button class="x" id="wx" aria-label="Fermer">×</button></header>
+  <div id="wl"></div>
+  <button class="btn" id="wn" style="margin-bottom:0">Autre suggestion</button>
+</div>
+<div id="toast"></div>
+
+<nav id="nav"></nav>
+
+<script>
+const REP={
+"Saluer":["Bonjour ! J'espère que ta journée se passe bien.","Salut, ravi(e) de te lire. Comment vas-tu ?","Bonsoir ! Comment s'est passée ta journée ?"],
+"Remercier":["Merci beaucoup, c'est vraiment gentil de ta part.","Je te remercie pour ton message, ça me touche.","Merci d'avoir pris le temps de me répondre."],
+"Compliment":["J'apprécie vraiment ta façon de voir les choses.","Tu as un très beau sourire sur cette photo.","C'est agréable de discuter avec toi."],
+"Refuser":["Merci pour ta proposition, mais je ne pourrai pas cette fois.","Je préfère rester honnête : je ne suis pas disponible, mais merci d'avoir pensé à moi.","Je comprends, et je te souhaite le meilleur de mon côté."],
+"Relancer":["Je repensais à notre discussion, comment ça va depuis ?","Pas de pression, je voulais juste prendre de tes nouvelles.","Tu as eu le temps de réfléchir à ce dont on parlait ?"],
+"S'excuser":["Excuse-moi pour ma réponse tardive, la journée a été chargée.","Désolé(e) si je t'ai blessé(e), ce n'était pas mon intention.","Tu as raison, merci de me l'avoir dit."]};
+const ASK={
+"Pour commencer":["Qu'est-ce qui t'a fait sourire aujourd'hui ?","Tu es plutôt matin ou soir ?","Quelle est ta chanson du moment ?"],
+"Passions":["Qu'est-ce que tu pourrais faire pendant des heures sans voir le temps passer ?","Quel est le dernier film ou la dernière série qui t'a marquée ?","Tu as un endroit préféré où te ressourcer ?"],
+"Quotidien":["À quoi ressemble une journée idéale pour toi ?","Tu cuisines ? C'est quoi ton plat signature ?","Plutôt week-end tranquille ou petite aventure ?"],
+"Valeurs":["Qu'est-ce qui compte le plus pour toi chez les gens ?","Quel conseil t'a le plus aidée dans la vie ?","Qu'est-ce que tu aimerais apprendre dans les années qui viennent ?"],
+"Voyages":["Quel est le plus beau souvenir de voyage que tu gardes ?","Si tu partais demain, ce serait où ?","Tu préfères la mer, la montagne ou la ville ?"]};
+const PERM=[
+{id:"notif",t:"Accès aux notifications",d:"Lire les notifications WhatsApp pour proposer des réponses.",i:"intent:#Intent;action=android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS;end"},
+{id:"post",t:"Publier des notifications",d:"Afficher les suggestions de Chat.",i:"intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;end"},
+{id:"over",t:"Affichage par-dessus les autres applis",d:"Nécessaire pour la bulle flottante.",i:"intent:#Intent;action=android.settings.action.MANAGE_OVERLAY_PERMISSION;end"},
+{id:"batt",t:"Ignorer l'optimisation de batterie",d:"Garde Chat actif en arrière-plan.",i:"intent:#Intent;action=android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS;end"}];
+const APPS=[
+{id:"wa",t:"WhatsApp",d:"com.whatsapp"},
+{id:"wab",t:"WhatsApp Business",d:"com.whatsapp.w4b"},
+{id:"tg",t:"Telegram",d:"org.telegram.messenger"},
+{id:"ms",t:"Messenger",d:"com.facebook.orca"}];
+const $=s=>document.querySelector(s);
+const st=JSON.parse((()=>{try{return localStorage.getItem("chat")}catch(e){return null}})()||"{}");
+const save=()=>{try{localStorage.setItem("chat",JSON.stringify(st))}catch(e){}};
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1500)}
+async function copy(s){try{await navigator.clipboard.writeText(s)}catch(e){const a=document.createElement("textarea");a.value=s;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}toast("Copié")}
+function chips(box,data,cb){const k=Object.keys(data);box.innerHTML="";k.forEach((n,i)=>{const b=document.createElement("button");b.className="chip"+(i?"":" on");b.textContent=n;b.onclick=()=>{box.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");cb(n)};box.appendChild(b)});cb(k[0])}
+function list(box,arr){box.innerHTML="";arr.forEach(s=>{const b=document.createElement("button");b.className="item";b.innerHTML="<span></span><small>Copier</small>";b.firstChild.textContent=s;b.onclick=()=>copy(s);box.appendChild(b)})}
+chips($("#rc"),REP,n=>list($("#rl"),REP[n]));
+chips($("#qc"),ASK,n=>list($("#ql"),ASK[n]));
+$("#shuf").onclick=()=>{const all=Object.values(ASK).flat();const q=all[Math.random()*all.length|0];list($("#ql"),[q]);copy(q)};
+
+const pl=$("#pl");
+function renderPerm(){pl.innerHTML="";PERM.forEach(p=>{const r=document.createElement("div");r.className="row";const ok=st["p_"+p.id];
+r.innerHTML=`<span class="dot ${ok?"ok":""}"></span><div class="t"><b>${p.t}</b><span>${p.d}</span></div><a class="btn ghost" style="text-decoration:none" href="${p.i}">Ouvrir</a><label class="sw"><input type="checkbox" ${ok?"checked":""} aria-label="Accordée : ${p.t}"><i></i></label>`;
+r.querySelector("input").onchange=e=>{st["p_"+p.id]=e.target.checked;save();renderPerm()};pl.appendChild(r)})}
+renderPerm();
+
+const al=$("#al");
+APPS.forEach(a=>{const r=document.createElement("div");r.className="row";
+r.innerHTML=`<div class="t"><b>${a.t}</b><span>${a.d}</span></div><label class="sw"><input type="checkbox" ${st["a_"+a.id]?"checked":""} aria-label="${a.t}"><i></i></label>`;
+r.querySelector("input").onchange=e=>{st["a_"+a.id]=e.target.checked;save();toast(a.t+(e.target.checked?" activé":" désactivé"))};al.appendChild(r)});
+
+const bub=$("#bubble"),win=$("#win");
+function sugg(){const all=Object.values(REP).flat();const s=[];while(s.length<3){const x=all[Math.random()*all.length|0];if(!s.includes(x))s.push(x)}list($("#wl"),s)}
+function setBubble(on){st.bubble=on;save();bub.style.display=on?"block":"none";$("#bs").textContent=on?"Activée":"Désactivée";$("#bt").checked=on;if(!on)win.style.display="none"}
+$("#bt").onchange=e=>setBubble(e.target.checked);
+$("#wn").onclick=sugg;$("#wx").onclick=()=>win.style.display="none";
+let drag=null,moved=false;
+bub.addEventListener("pointerdown",e=>{drag={x:e.clientX-bub.offsetLeft,y:e.clientY-bub.offsetTop};moved=false;bub.setPointerCapture(e.pointerId)});
+bub.addEventListener("pointermove",e=>{if(!drag)return;const nx=e.clientX-drag.x,ny=e.clientY-drag.y;if(Math.abs(nx-bub.offsetLeft)+Math.abs(ny-bub.offsetTop)>4)moved=true;bub.style.left=Math.max(0,Math.min(innerWidth-58,nx))+"px";bub.style.top=Math.max(0,Math.min(innerHeight-58,ny))+"px";bub.style.right="auto";bub.style.bottom="auto"});
+bub.addEventListener("pointerup",()=>{drag=null;if(!moved){const o=win.style.display==="block";win.style.display=o?"none":"block";if(!o)sugg()}});
+setBubble(!!st.bubble);
+
+const TABS=[["rep","Réponses",'<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12Z"/>'],["ask","Connaître",'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>'],["perm","Accès",'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],["bub","Bulle",'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/>'],["app","Applis",'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>']];
+const nav=$("#nav");
+TABS.forEach(([id,l,svg],i)=>{const b=document.createElement("button");b.dataset.id=id;b.className=i?"":"on";b.innerHTML=`<svg viewBox="0 0 24 24">${svg}</svg>${l}`;b.onclick=()=>go(id);nav.appendChild(b)});
+function go(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+id));nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));scrollTo(0,0)}
+</script>
+</body>
+</html>
