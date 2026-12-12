@@ -192,5 +192,6 @@ $("#aiT").onchange=e=>{st.ai=e.target.checked;save();toast(e.target.checked?"IA 
 $("#ksave").onclick=()=>{const k=$("#key").value.trim();if(!k)return toast("Colle ta clé d'abord");if(window.Android&&Android.saveKey){Android.saveKey(k);$("#key").value="";toast("Clé enregistrée")}else toast("Disponible dans l'app Android")};
 $("#kclear").onclick=()=>{if(window.Android&&Android.clearHistory){Android.clearHistory();toast("Historique effacé")}else toast("Disponible dans l'app Android")};
 </script>
+<script src="menu-longpress.js"></script>
 </body>
 </html>
