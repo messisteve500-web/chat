@@ -52,6 +52,16 @@ nav button.on{color:var(--a)}
 #win .item{padding:10px 12px;margin-bottom:8px;font-size:14.5px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+
+<style id="bulle-reduite">
+#bubble,#chat-bubble,#ai-bubble,#robot,#fab,.bubble,.chat-bubble,.ai-bubble,.robot,.fab,.floating-bubble,[class*="bubble"],[id*="bubble"]{
+  width:56px !important;height:56px !important;min-width:0 !important;
+  border-radius:50% !important;overflow:hidden !important;
+}
+#bubble img,#chat-bubble img,#ai-bubble img,.bubble img,.chat-bubble img,.ai-bubble img,[class*="bubble"] img,[id*="bubble"] img,img[src*="robot"]{
+  width:100% !important;height:100% !important;object-fit:cover !important;
+}
+</style>
 </head>
 <body>
 <header><h1><b>chat</b> assistant</h1><p>Des mots justes, au bon moment.</p></header>
