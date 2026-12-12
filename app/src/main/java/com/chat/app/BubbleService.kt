@@ -34,6 +34,12 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import android.graphics.Matrix
+import android.view.ViewOutlineProvider
+import android.widget.ImageView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class Th(val bg: Int, val card: Int, val tx: Int, val mute: Int, val a: Int,
          val b: Int, val mine: Int, val their: Int, val onA: Int)
@@ -110,7 +116,7 @@ class Ico(c: Context, private val k: String, var col: Int) : View(c) {
 
 class BubbleService : Service() {
     private lateinit var wm: WindowManager
-    private var bubble: TextView? = null
+    private var bubble: View? = null
     private var root: LinearLayout? = null
     private var page = "home"
     private var tabApp = "a_wa"
@@ -186,17 +192,28 @@ class BubbleService : Service() {
         }
     }
 
-    private fun bar(lead: View, title: String, vararg end: View): LinearLayout {
+    private fun bar(lead: View, title: String, sub: String, vararg end: View): LinearLayout {
         val t = th
-        return LinearLayout(this).apply {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(6))
+            setPadding(dp(12), dp(12), dp(12), dp(10))
             addView(lead)
-            addView(one(title, t.tx, 17f, true).apply { setPadding(dp(10), 0, dp(6), 0) }, lp(0, WRAP, 1f))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(6), 0)
+                addView(one(title, t.tx, 17f, true))
+                if (sub.isNotEmpty()) addView(one(sub, t.mute, 12f, false))
+            }, lp(0, WRAP, 1f))
             end.forEach {
-                addView(it)
-                (it.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(6)
+                val l = (it.layoutParams as? LinearLayout.LayoutParams) ?: lp(dp(40), dp(40))
+                l.leftMargin = dp(6)
+                addView(it, l)
             }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(row)
+            addView(View(context).apply { setBackgroundColor((t.a and 0x00FFFFFF) or 0x22000000) },
+                lp(MATCH, dp(1)).apply { setMargins(dp(14), 0, dp(14), 0) })
         }
     }
 
@@ -207,17 +224,44 @@ class BubbleService : Service() {
     }
 
     // ---------- bulle ----------
-    private fun addBubble() {
-        val b = TextView(this).apply {
-            text = "IA"; gravity = Gravity.CENTER
-            setTextColor(0xFF06102A.toInt()); textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                colors = intArrayOf(0xFF5CE1E6.toInt(), 0xFFB388FF.toInt())
-            }
+    private fun robotView(sz: Int, ring: Int = 2): ImageView {
+        val v = ImageView(this)
+        v.setImageResource(R.drawable.robot)
+        v.scaleType = ImageView.ScaleType.MATRIX
+        val intr = dp(108).toFloat()
+        val sc = sz * 1.45f / intr
+        v.imageMatrix = Matrix().apply {
+            setScale(sc, sc)
+            postTranslate(sz / 2f - intr * sc / 2f, sz / 2f - intr * sc / 2f)
         }
-        val p = params(dp(58), dp(58)).apply { x = dp(8); y = dp(300) }
+        v.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF2A2F8F.toInt(), 0xFF0D0F2B.toInt())).apply {
+            shape = GradientDrawable.OVAL; setStroke(dp(ring), 0xFF5CE1E6.toInt())
+        }
+        v.clipToOutline = true
+        v.outlineProvider = ViewOutlineProvider.BACKGROUND
+        v.layoutParams = lp(sz, sz)
+        return v
+    }
+
+    private fun pill(kind: String, label: String, on: Boolean, f: () -> Unit): LinearLayout {
+        val t = th
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = if (on) chipBg(true) else rr(0x00000000, 18)
+            addView(Ico(context, kind, if (on) t.onA else t.mute), lp(dp(18), dp(18)))
+            addView(tv(label, if (on) t.onA else t.mute, 13f, on).apply { setPadding(dp(6), 0, 0, 0) })
+            setOnClickListener { f() }
+        }
+    }
+
+    private fun section(title: String): TextView =
+        tv(title, th.mute, 13f, true).apply { setPadding(dp(4), dp(14), 0, dp(8)) }
+
+    private fun addBubble() {
+        val sz = dp(62)
+        val b = robotView(sz, 2)
+        val p = params(sz, sz).apply { x = dp(8); y = dp(300) }
         var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var moved = false
         b.setOnTouchListener { _, e ->
             when (e.action) {
@@ -261,13 +305,16 @@ class BubbleService : Service() {
     // ---------- page principale ----------
     private fun homePage(r: LinearLayout) {
         val t = th
-        r.addView(bar(ib("spark", 40, true) {}, "Chat IA",
+        r.addView(bar(robotView(dp(44), 2), "Chat IA", "Assistant de messagerie",
             ib("gear") { page = "set"; render() }, ib("close") { togglePanel() }))
+        val st = try { JSONObject(pr.getString("state", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val all = pr.all.keys.filter { it.startsWith("src_") }.map { it.removePrefix("src_") }
         val tabs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val row = LinearLayout(this).apply { setPadding(dp(12), dp(4), dp(12), dp(8)) }
+        val row = LinearLayout(this).apply { setPadding(dp(12), dp(10), dp(12), dp(8)) }
         apps.forEach { (k, n) ->
             val on = k == tabApp
-            row.addView(tv(n, if (on) t.onA else t.mute, 14f, on).apply {
+            val c = all.count { pr.getString("src_$it", "") == k }
+            row.addView(tv(if (c > 0) "$n  $c" else n, if (on) t.onA else t.mute, 14f, on).apply {
                 setPadding(dp(16), dp(8), dp(16), dp(8))
                 background = chipBg(on)
                 setOnClickListener { tabApp = k; render() }
@@ -276,15 +323,22 @@ class BubbleService : Service() {
         tabs.addView(row)
         r.addView(tabs, lp(MATCH, WRAP))
         val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(12))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(14))
         }
-        val st = try { JSONObject(pr.getString("state", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
-        val names = pr.all.keys.filter { it.startsWith("src_") }.map { it.removePrefix("src_") }
-            .filter { pr.getString("src_$it", "") == tabApp }
+        val names = all.filter { pr.getString("src_$it", "") == tabApp }
             .sortedByDescending { pr.getLong("t_$it", 0L) }
-        if (!st.optBoolean(tabApp)) col.addView(tv("Active cette appli dans la page Applis de Chat.", t.mute, 13f))
-        if (names.isEmpty()) col.addView(tv("Aucune conversation. Les messages reçus apparaîtront ici.", t.mute, 14f)
-            .apply { setPadding(0, dp(12), 0, 0) })
+        if (names.isEmpty()) {
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(20), dp(28), dp(20), dp(10))
+                addView(robotView(dp(84), 3))
+                addView(tv("Aucune conversation", t.tx, 16f, true)
+                    .apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(4)) })
+                addView(tv(if (!st.optBoolean(tabApp)) "Active cette appli dans la page Applis de Chat."
+                    else "Les messages reçus sur cette appli apparaîtront ici.", t.mute, 13f)
+                    .apply { gravity = Gravity.CENTER })
+            }, lp(MATCH, WRAP))
+        }
         names.forEach { n -> col.addView(contactRow(n), lp(MATCH, WRAP).apply { bottomMargin = dp(8) }) }
         r.addView(ScrollView(this).apply { addView(col) }, lp(MATCH, 0, 1f))
     }
@@ -292,19 +346,25 @@ class BubbleService : Service() {
     private fun contactRow(n: String): LinearLayout {
         val t = th
         val h = Gemini.history(pr, n)
-        val last = if (h.length() > 0) h.getJSONObject(h.length() - 1).getString("t") else ""
+        var last = ""
+        if (h.length() > 0) {
+            val m = h.getJSONObject(h.length() - 1)
+            last = (if (m.getString("r") == "me") "Toi : " else "") + m.getString("t")
+        }
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(pr.getLong("t_$n", 0L)))
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10)); background = rr(t.card, 16)
-            addView(tv(n.take(1).uppercase(), t.onA, 16f, true).apply {
+            setPadding(dp(12), dp(11), dp(12), dp(11)); background = rr(t.card, 18)
+            addView(tv(n.take(1).uppercase(), t.onA, 17f, true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(t.a, t.b))
                     .apply { shape = GradientDrawable.OVAL }
-            }, lp(dp(42), dp(42)))
+            }, lp(dp(44), dp(44)))
             addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(6), 0)
                 addView(one(n, t.tx, 15f, true)); addView(one(last, t.mute, 13f, false))
             }, lp(0, WRAP, 1f))
+            addView(tv(time, t.mute, 11f))
             setOnClickListener { openChat(n) }
         }
     }
@@ -398,6 +458,16 @@ class BubbleService : Service() {
 
     private fun chatPage(r: LinearLayout) {
         val t = th
+        val srcName = apps.firstOrNull { it.first == pr.getString("src_$contact", "") }?.second ?: ""
+        val lead = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ib("back") { page = "home"; render() })
+            addView(tv(contact.take(1).uppercase(), t.onA, 16f, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(t.a, t.b))
+                    .apply { shape = GradientDrawable.OVAL }
+            }, lp(dp(42), dp(42)).apply { leftMargin = dp(8) })
+        }
         val lg = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(12), 0)
             background = rr(t.card, 20)
@@ -406,29 +476,36 @@ class BubbleService : Service() {
             addView(tv(lang().uppercase(), t.a, 12f, true).apply { setPadding(dp(4), 0, 0, 0) })
             setOnClickListener { cycleLang() }
         }
-        r.addView(bar(ib("back") { page = "home"; render() }, contact, lg, ib("close") { togglePanel() }))
+        r.addView(bar(lead, contact,
+            srcName + " · " + Gemini.langName(lang()).replaceFirstChar { it.uppercase() },
+            lg, ib("close") { togglePanel() }))
 
         val h = Gemini.history(pr, contact)
         val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(6))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(6))
         }
-        val maxW = (resources.displayMetrics.widthPixels * 0.94 * 0.72).toInt()
+        val maxW = (resources.displayMetrics.widthPixels * 0.94 * 0.70).toInt()
         for (i in 0 until h.length()) {
             val m = h.getJSONObject(i)
             val mine = m.getString("r") == "me"
             val txt = m.getString("t")
             val b = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(8), dp(10), dp(4))
-                background = rr(if (mine) t.mine else t.their, 16)
+                setPadding(dp(13), dp(9), dp(10), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(if (mine) t.mine else t.their)
+                    val a = dp(18).toFloat(); val c = dp(5).toFloat()
+                    cornerRadii = if (mine) floatArrayOf(a, a, a, a, c, c, a, a)
+                        else floatArrayOf(a, a, a, a, a, a, c, c)
+                }
                 addView(tv(txt, t.tx, 15f).apply { maxWidth = maxW })
                 tr[txt]?.let {
                     addView(tv(it, t.a, 13f).apply {
-                        maxWidth = maxW; setTypeface(typeface, Typeface.ITALIC); setPadding(0, dp(4), 0, 0)
+                        maxWidth = maxW; setTypeface(typeface, Typeface.ITALIC); setPadding(0, dp(6), 0, 0)
                     })
                 }
                 addView(Ico(context, "tr", t.mute).apply {
-                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    setPadding(dp(3), dp(3), dp(3), dp(3))
                     setOnClickListener { translate(txt) }
                 }, lp(dp(26), dp(26)).apply { gravity = Gravity.END })
             }
@@ -443,28 +520,46 @@ class BubbleService : Service() {
         sv.post { sv.fullScroll(View.FOCUS_DOWN) }
 
         val s = cur()
+        val total = (if (mode == 0) sugR else sugQ).size
+        val msg = when {
+            loading -> "Gemini réfléchit…"
+            s != null -> s
+            err.isNotEmpty() -> err
+            else -> "Touche l'icône d'actualisation pour obtenir une suggestion."
+        }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(12))
-            background = rr(t.card, 20, 1, (t.a and 0x00FFFFFF) or 0x44000000)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rr(t.card, 22, 1, (t.a and 0x00FFFFFF) or 0x44000000)
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(ib("chat", 38, mode == 0) { mode = 0; render() })
-                addView(ib("ask", 38, mode == 1) { mode = 1; render() },
-                    lp(dp(38), dp(38)).apply { leftMargin = dp(6) })
-                addView(tv(if (mode == 0) "Réponse" else "Question", t.mute, 13f)
-                    .apply { gravity = Gravity.END; setPadding(0, 0, dp(8), 0) }, lp(0, WRAP, 1f))
-                addView(ib("refresh", 38) { next() })
-                addView(ib("copy", 38) { use(s) }, lp(dp(38), dp(38)).apply { leftMargin = dp(6) })
+                background = rr(0x33000000, 20)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                addView(pill("chat", "Réponse", mode == 0) { mode = 0; render() })
+                addView(pill("ask", "Question", mode == 1) { mode = 1; render() },
+                    lp(WRAP, WRAP).apply { leftMargin = dp(4) })
+                addView(View(context), lp(0, 1, 1f))
+                addView(tv(if (total > 0 && s != null) "${idx[mode] + 1}/$total" else "", t.mute, 12f)
+                    .apply { setPadding(dp(8), 0, dp(10), 0) })
             })
-            val msg = when {
-                loading -> "Gemini réfléchit…"
-                s != null -> s
-                err.isNotEmpty() -> err
-                else -> "Touche l'icône d'actualisation pour obtenir une suggestion."
-            }
-            addView(tv(msg, if (s != null && !loading) t.tx else t.mute, 16f)
-                .apply { setPadding(dp(4), dp(10), dp(4), 0); minLines = 2 })
+            addView(LinearLayout(context).apply {
+                setPadding(0, dp(12), 0, dp(12))
+                addView(View(context).apply { background = rr(t.a, 2) },
+                    lp(dp(3), MATCH).apply { rightMargin = dp(10) })
+                addView(tv(msg, if (s != null && !loading) t.tx else t.mute, 16f).apply { minLines = 2 },
+                    lp(0, WRAP, 1f))
+            })
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ib("refresh", 44) { next() })
+                addView(LinearLayout(context).apply {
+                    gravity = Gravity.CENTER
+                    background = chipBg(true)
+                    addView(Ico(context, "copy", t.onA), lp(dp(20), dp(20)))
+                    addView(tv("Copier", t.onA, 15f, true).apply { setPadding(dp(8), 0, 0, 0) })
+                    setOnClickListener { use(s) }
+                }, lp(0, dp(44), 1f).apply { leftMargin = dp(10) })
+            })
         }
         r.addView(card, lp(MATCH, WRAP).apply { setMargins(dp(10), dp(4), dp(10), dp(10)) })
     }
@@ -485,29 +580,37 @@ class BubbleService : Service() {
 
     private fun setPage(r: LinearLayout) {
         val t = th
-        r.addView(bar(ib("back") { page = "home"; render() }, "Paramètres", ib("close") { togglePanel() }))
+        r.addView(bar(ib("back") { page = "home"; render() }, "Paramètres", "Personnalise ta fenêtre",
+            ib("close") { togglePanel() }))
         val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(6), dp(14), dp(14))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(2), dp(14), dp(16))
         }
-        col.addView(tv("Thème de la fenêtre", t.mute, 13f))
-        val sw = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(14)) }
+        col.addView(section("Thème"))
+        val sw = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(dp(8), dp(14), dp(8), dp(12)); background = rr(t.card, 18)
+        }
         THEMES.forEachIndexed { i, x ->
-            sw.addView(View(this).apply {
-                contentDescription = THEME_NAMES[i]
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(x.a, x.b)).apply {
-                    shape = GradientDrawable.OVAL
-                    if (pr.getInt("theme", 0) == i) setStroke(dp(3), t.tx)
-                }
+            val on = pr.getInt("theme", 0) == i
+            sw.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                addView(View(context).apply {
+                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(x.a, x.b)).apply {
+                        shape = GradientDrawable.OVAL
+                        if (on) setStroke(dp(3), t.tx)
+                    }
+                }, lp(dp(46), dp(46)))
+                addView(tv(THEME_NAMES[i], if (on) t.tx else t.mute, 12f, on).apply { setPadding(0, dp(6), 0, 0) })
                 setOnClickListener { pr.edit().putInt("theme", i).apply(); render() }
-            }, lp(dp(44), dp(44)).apply { rightMargin = dp(12) })
+            }, lp(0, WRAP, 1f))
         }
-        col.addView(sw)
-        col.addView(tv("Langue des suggestions", t.mute, 13f))
+        col.addView(sw, lp(MATCH, WRAP))
+        col.addView(section("Langue des suggestions"))
         val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val lr = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(14)) }
+        val lr = LinearLayout(this).apply { setPadding(0, 0, 0, dp(4)) }
         codes.forEach { c ->
             val on = c == lang()
-            lr.addView(tv(Gemini.langName(c).replaceFirstChar { it.uppercase() }, if (on) t.onA else t.mute, 14f, on).apply {
+            lr.addView(tv(Gemini.langName(c).replaceFirstChar { it.uppercase() },
+                if (on) t.onA else t.mute, 14f, on).apply {
                 setPadding(dp(14), dp(8), dp(14), dp(8)); background = chipBg(on)
                 setOnClickListener {
                     pr.edit().putString("lang", c).apply()
@@ -517,13 +620,14 @@ class BubbleService : Service() {
         }
         hs.addView(lr)
         col.addView(hs)
-        col.addView(toggle("Bulle flottante", "Éteinte, la bulle et la fenêtre disparaissent. Réactive-la depuis l'app.", true) { on ->
+        col.addView(section("Fenêtre et bulle"))
+        col.addView(toggle("Bulle flottante", "Éteinte, la bulle disparaît. Réactive-la depuis l'app.", true) { on ->
             if (!on) {
                 val st = try { JSONObject(pr.getString("state", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
                 pr.edit().putString("state", st.put("bubble", false).toString()).apply()
                 stopSelf()
             }
-        }, lp(MATCH, WRAP).apply { topMargin = dp(4) })
+        }, lp(MATCH, WRAP))
         col.addView(toggle("Fenêtre flottante", "Ouvre la fenêtre IA quand tu touches la bulle.",
             !pr.getBoolean("win_off", false)) { on ->
             pr.edit().putBoolean("win_off", !on).apply()
